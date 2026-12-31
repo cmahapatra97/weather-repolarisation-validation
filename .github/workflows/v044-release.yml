@@ -1,0 +1,63 @@
+name: Verify and publish canonical v0.4.4 archive
+on:
+  push:
+    paths: ['.github/workflows/v044-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download published DOI archive and check digest
+        shell: bash
+        run: |
+          curl -fL --retry 80 --retry-delay 10 --retry-all-errors --connect-timeout 20 'https://zenodo.org/records/25838507/files/CMPB_Software_v0.4.4.zip?download=1' -o CMPB_Software_v0.4.4.zip
+          echo '526a7f34a5d5904eaea6e6d81aea3fd7802ffc8a0bf738f4a924e9bf9d1a5e3a  CMPB_Software_v0.4.4.zip' | sha256sum -c -
+          python -m zipfile -e CMPB_Software_v0.4.4.zip canonical
+      - run: python -m pip install -r canonical/requirements.txt
+      - if: runner.os == 'Linux'
+        run: gcc -O3 -fPIC -shared -fopenmp -fno-fast-math canonical/reference_tree/original/code/tp06y.c -lm -o tp06y.so
+      - if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-libgomp
+      - if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          gcc -O3 -shared -fopenmp -fno-fast-math -static-libgcc canonical/reference_tree/original/code/tp06y.c -lm -o tp06y.dll
+          cp /ucrt64/bin/libgomp-1.dll /ucrt64/bin/libwinpthread-1.dll .
+      - if: runner.os == 'Linux'
+        run: python canonical/reference_tree/revision/numerics/solver_smoke.py --library tp06y.so
+      - if: runner.os == 'Windows'
+        run: python canonical/reference_tree/revision/numerics/solver_smoke.py --library tp06y.dll
+      - run: python canonical/code/run.py verify --out ci-checks
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: canonical-v044
+          path: CMPB_Software_v0.4.4.zip
+          retention-days: 7
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: canonical-v044
+      - name: Publish byte-identical canonical ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo '526a7f34a5d5904eaea6e6d81aea3fd7802ffc8a0bf738f4a924e9bf9d1a5e3a  CMPB_Software_v0.4.4.zip' | sha256sum -c -
+          gh release create v0.4.4 CMPB_Software_v0.4.4.zip --target "${GITHUB_SHA}" --title "Weather-driven ventricular repolarisation validation framework v0.4.4" --notes "Canonical software and numerical outputs; identical to the version-specific Zenodo archive DOI 10.5281/zenodo.25838507. SHA-256 526a7f34a5d5904eaea6e6d81aea3fd7802ffc8a0bf738f4a924e9bf9d1a5e3a. Selective routing, full APD plateau assessment, selected CVODE/ToR probes, proxy sensitivity. The downloadable ZIP (not the automatic source snapshot) is canonical. No clinical validation."
+          gh release view v0.4.4 --json url,tagName,assets
