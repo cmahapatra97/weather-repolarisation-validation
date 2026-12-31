@@ -1,0 +1,39 @@
+name: Verify v0.4.3 release asset
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+jobs:
+  checks:
+    if: github.event_name == 'workflow_dispatch' || github.event.release.tag_name == 'v0.4.3'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - shell: bash
+        run: |
+          curl -fL --retry 5 --retry-delay 5 https://github.com/cmahapatra97/weather-repolarisation-validation/releases/download/v0.4.3/CMPB_Software_v0.4.3.zip -o release.zip
+          python -c "import hashlib,zipfile; assert hashlib.sha256(open('release.zip','rb').read()).hexdigest() == '8693ee5064b163e2302f1de454795b908bc766fca8aa9f40a16d01d814883250'; zipfile.ZipFile('release.zip').extractall('.')"
+      - run: python -m pip install -r requirements.txt
+      - if: runner.os == 'Linux'
+        run: gcc -O3 -fPIC -shared -fopenmp -fno-fast-math reference_tree/original/code/tp06y.c -lm -o tp06y.so
+      - if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc
+      - if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          gcc -O3 -shared -fopenmp -fno-fast-math -static-libgcc reference_tree/original/code/tp06y.c -lm -o tp06y.dll
+          cp /ucrt64/bin/libgomp-1.dll /ucrt64/bin/libwinpthread-1.dll .
+      - if: runner.os == 'Linux'
+        run: python reference_tree/revision/numerics/solver_smoke.py --library tp06y.so
+      - if: runner.os == 'Windows'
+        run: python reference_tree/revision/numerics/solver_smoke.py --library tp06y.dll
+      - run: python code/run.py verify --out ci-checks
