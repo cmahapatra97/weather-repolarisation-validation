@@ -7,7 +7,7 @@ Research-only computational framework by Chitaranjan Mahapatra. No clinical pred
 - Version-specific DOI: [10.5281/zenodo.25838507](https://doi.org/10.5281/zenodo.25838507), published.
 - [Canonical ZIP (55,270,568 bytes)](https://zenodo.org/records/25838507/files/CMPB_Software_v0.4.4.zip?download=1).
 - SHA-256: `526a7f34a5d5904eaea6e6d81aea3fd7802ffc8a0bf738f4a924e9bf9d1a5e3a`.
-- [GitHub release verification workflow](https://github.com/cmahapatra97/weather-repolarisation-validation/actions/runs/52990857617): downloads and hashes the exact published ZIP, runs compiled solver smoke tests and reference-output checks on Windows and Ubuntu, then publishes that ZIP as the v0.4.4 release asset if checks pass.
+- [GitHub v0.4.4 release](https://github.com/cmahapatra97/weather-repolarisation-validation/releases/tag/v0.4.4): published with the identical ZIP and digest. [GitHub release verification workflow](https://github.com/cmahapatra97/weather-repolarisation-validation/actions/runs/52990857617): both Windows and Ubuntu checks and the publication job passed, including compiled solver smoke tests and reference-output regression checks.
 - The canonical ZIP, rather than the automatic GitHub source archive or historical files on the default branch, is the complete software/data release for the current manuscript. Prior v0.4.3 record: [10.5281/zenodo.25836881](https://doi.org/10.5281/zenodo.25836881).
 
 ## Verify or rebuild
