@@ -1,0 +1,32 @@
+name: v0.4.4 structural verification
+on:
+  push:
+    branches: [v044-structural-verification]
+    paths: ['analysis/tor_replay.py', '.github/workflows/v044-structural.yml']
+permissions:
+  contents: read
+jobs:
+  tor-selected:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.2.6 pandas==2.2.3 scipy==1.15.3 numba==0.61.2
+      - name: Verify canonical public source archive
+        run: |
+          curl --fail --location --retry 3 https://github.com/cmahapatra97/weather-repolarisation-validation/releases/download/v0.4.3/CMPB_Software_v0.4.3.zip -o input.zip
+          echo '8693ee5064b163e2302f1de454795b908bc766fca8aa9f40a16d01d814883250  input.zip' | sha256sum -c
+          unzip -q input.zip -d source
+      - name: Run cross-family selected field-input test
+        run: |
+          root=$(find source -type d -name reference_tree | head -1)
+          test -f "$root/phase2/tor_rhs.py"
+          OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 python analysis/tor_replay.py --tree "$root" --out tor-output --workers 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tor-v044-selected
+          path: tor-output/
+          if-no-files-found: error
