@@ -1,0 +1,191 @@
+from math import exp,sqrt,pow,log,fabs
+from types import SimpleNamespace
+import numpy as np
+XR1=0
+XR2=1
+XS=2
+GM=3
+GH=4
+GJ=5
+GD=6
+GF=7
+GF2=8
+FCS=9
+GS=10
+GR=11
+CAI=12
+RPR=13
+CASR=14
+CASS=15
+NAI=16
+VM=17
+KI=18
+ML=19
+HL=20
+
+def derive(inp):
+    p=SimpleNamespace()
+    dT = inp[8]
+    ros = (inp[9] * inp[7])
+    ct = int((inp[11] + 0.5))
+    qg = pow(inp[18],(dT * 0.1))
+    qp = pow(inp[19],(dT * 0.1))
+    qr = pow(inp[20],(dT * 0.1))
+    gKs0 = (0.098 if (ct == 1) else 0.392)
+    gto0 = (0.073 if (ct == 2) else 0.294)
+    p.gKr = ((0.153 * inp[0]) * (pow(inp[25],(dT * 0.1)) if (inp[25] > 0.0) else qg))
+    p.gKs = ((gKs0 * inp[1]) * qg)
+    p.gK1 = ((5.405 * inp[2]) * qg)
+    p.gCaL = (((0.0398 * inp[3]) * qg) * (1.0 + (inp[22] * ros)))
+    p.gto = ((gto0 * inp[4]) * qg)
+    p.gNa = ((14.838 * inp[5]) * qg)
+    p.gNaL = (((inp[24] * inp[6]) * qg) * (1.0 + (inp[21] * ros)))
+    p.gbna = (0.00029 * qg)
+    p.gbca = (0.000592 * qg)
+    p.gpK = (0.0146 * qg)
+    p.PNaK = (2.724 * qp)
+    p.KNaCa = (1000.0 * qp)
+    p.gpCa = (0.1238 * qp)
+    p.Vup = (0.006375 * qp)
+    p.Vrel = (0.102 * qr)
+    p.Vleak = ((0.00036 * qr) * (1.0 + (inp[23] * ros)))
+    p.Vxfer = (0.0038 * qr)
+    p.fNa = pow(inp[13],(dT * 0.1))
+    p.fCaL = pow(inp[14],(dT * 0.1))
+    p.fto = pow(inp[15],(dT * 0.1))
+    p.fKr = pow(inp[16],(dT * 0.1))
+    p.fKs = pow(inp[17],(dT * 0.1))
+    p.Ko = inp[12]
+    p.T = (310.0 + dT)
+    p.endo = (ct == 2)
+    return p
+
+def rhs(t,s,p,istim):
+    ds=np.empty(21)
+    R = 8.314
+    F = 96.485
+    T = p.T
+    RT = (R * T)
+    FRT = (F / RT)
+    Nao = 140.0
+    Cao = 2.0
+    Cm = 185.0
+    Vc = 16404.0
+    Vsr = 1094.0
+    Vss = 54.68
+    V = s[VM]
+    Cai = s[CAI]
+    Nai = s[NAI]
+    Ki = s[KI]
+    Cass = s[CASS]
+    Casr = s[CASR]
+    Ko = p.Ko
+    EK = ((RT / F) * log((Ko / Ki)))
+    ENa = ((RT / F) * log((Nao / Nai)))
+    EKs = ((RT / F) * log(((Ko + (Nao * 0.03)) / ((0.03 * Nai) + Ki))))
+    ECa = ((0.5 * (RT / F)) * log((Cao / Cai)))
+    aK1 = (0.1 / (1.0 + (6.14421235332821e-06 * exp((0.06 * (V - EK))))))
+    bK1 = (((0.36787944117144233 * exp((0.1 * (V - EK)))) + (3.0606040200802673 * exp((0.0002 * (V - EK))))) / (1.0 + exp((0.5 * (EK - V)))))
+    xK1 = (aK1 / (aK1 + bK1))
+    sq = sqrt(Ko)
+    iK1 = ((((0.4303314829119352 * p.gK1) * sq) * (V - EK)) * xK1)
+    iKr = (((((0.4303314829119352 * p.gKr) * sq) * (V - EK)) * s[XR1]) * s[XR2])
+    iKs = (((p.gKs * s[XS]) * s[XS]) * (V - EKs))
+    iNa = ((((((p.gNa * s[GM]) * s[GM]) * s[GM]) * (V - ENa)) * s[GH]) * s[GJ])
+    iNaL = (((p.gNaL * s[ML]) * s[HL]) * (V - ENa))
+    ibNa = (p.gbna * (V - ENa))
+    x2 = ((F * ((2.0 * V) - 30.0)) / RT)
+    ex = exp(x2)
+    dv = (V - 15.0)
+    if (fabs(dv) < 1e-7):
+        ratio = (RT / (2.0 * F))
+    else:
+        ratio = (dv / (ex - 1.0))
+    iCaL = ((((((((((4.0 * p.gCaL) * F) * F) * ratio) * ((-Cao) + ((0.25 * Cass) * ex))) * s[GD]) * s[GF]) * s[GF2]) * s[FCS]) / RT)
+    ibCa = (p.gbca * (V - ECa))
+    ito = (((p.gto * (V - EK)) * s[GR]) * s[GS])
+    iNaK = (((Ko * p.PNaK) * Nai) / (((40.0 + Nai) * (1.0 + Ko)) * ((1.0 + (0.0353 * exp(((-FRT) * V)))) + (0.1245 * exp((((-0.1) * FRT) * V))))))
+    e1 = exp((((F * 0.35) * V) / RT))
+    e2 = exp((((F * (0.35 - 1.0)) * V) / RT))
+    iNaCa = ((p.KNaCa * (((((Cao * Nai) * Nai) * Nai) * e1) - (((((2.5 * Nao) * Nao) * Nao) * Cai) * e2))) / (((1.0 + (0.1 * e2)) * (Cao + 1.38)) * (((87.5 * 87.5) * 87.5) + ((Nao * Nao) * Nao))))
+    ipCa = ((p.gpCa * Cai) / (0.0005 + Cai))
+    ipK = ((p.gpK * (V - EK)) / (1.0 + (65.40521574193832 * exp(((-0.16722408026755853) * V)))))
+    iup = (p.Vup / (1.0 + ((0.00025 * 0.00025) / (Cai * Cai))))
+    ileak = (p.Vleak * (Casr - Cai))
+    ixfer = (p.Vxfer * (Cass - Cai))
+    kcasr = (2.5 - ((2.5 - 1.0) / (1.0 + ((1.5 * 1.5) / (Casr * Casr)))))
+    dCai = (((((Vsr * ((-iup) + ileak)) / Vc) + ((Cm * (((-ibCa) - ipCa) + (2.0 * iNaCa))) / ((2.0 * F) * Vc))) + ixfer) / (1.0 + ((0.2 * 0.001) / ((0.001 + Cai) * (0.001 + Cai)))))
+    k1 = (0.15 / kcasr)
+    k2 = (0.045 * kcasr)
+    Oo = ((((Cass * Cass) * s[RPR]) * k1) / (0.06 + ((Cass * Cass) * k1)))
+    dRp = ((0.005 * (1.0 - s[RPR])) - ((Cass * s[RPR]) * k2))
+    irel = ((p.Vrel * (Casr - Cass)) * Oo)
+    dCasr = ((((-ileak) - irel) + iup) / (1.0 + ((10.0 * 0.3) / ((0.3 + Casr) * (0.3 + Casr)))))
+    dCass = (((((Vsr * irel) / Vss) - ((Vc * ixfer) / Vss)) - ((Cm * iCaL) / ((2.0 * F) * Vss))) / (1.0 + ((0.4 * 0.00025) / ((0.00025 + Cass) * (0.00025 + Cass)))))
+    dNai = ((Cm * (((((-iNa) - iNaL) - ibNa) - (3.0 * iNaCa)) - (3.0 * iNaK))) / (F * Vc))
+    dV = ((-((((((((((((iCaL + iK1) + iKr) + iKs) + iNa) + iNaL) + iNaCa) + iNaK) + ibCa) + ibNa) + ipCa) + ipK) + ito)) - istim)
+    dKi = ((Cm * (((((((-iK1) - iKr) - iKs) - istim) - ipK) - ito) + (2.0 * iNaK))) / (F * Vc))
+    xr1i = (1.0 / (1.0 + exp((((-26.0) / 7.0) - (V / 7.0)))))
+    axr1 = (450.0 / (1.0 + exp(((-4.5) - (V / 10.0)))))
+    bxr1 = (6.0 / (1.0 + (13.581324522578193 * exp((0.08695652173913043 * V)))))
+    ds[XR1]=(xr1i-s[XR1])/(((axr1 * bxr1) / p.fKr))
+    xr2i = (1.0 / (1.0 + exp(((11.0 / 3.0) + (V / 24.0)))))
+    axr2 = (3.0 / (1.0 + exp(((-3.0) - (V / 20.0)))))
+    bxr2 = (1.12 / (1.0 + exp(((-3.0) + (V / 20.0)))))
+    ds[XR2]=(xr2i-s[XR2])/(((axr2 * bxr2) / p.fKr))
+    xsi = (1.0 / (1.0 + exp((((-5.0) / 14.0) - (V / 14.0)))))
+    axs = (1400.0 / sqrt((1.0 + exp(((5.0 / 6.0) - (V / 6.0))))))
+    bxs = (1.0 / (1.0 + exp((((-7.0) / 3.0) + (V / 15.0)))))
+    ds[XS]=(xsi-s[XS])/(((80.0 + (axs * bxs)) / p.fKs))
+    mi = (1.0 / ((1.0 + (0.0018422115811651339 * exp(((-0.1107419712070875) * V)))) * (1.0 + (0.0018422115811651339 * exp(((-0.1107419712070875) * V))))))
+    am = (1.0 / (1.0 + exp(((-12.0) - (V / 5.0)))))
+    bm = ((0.1 / (1.0 + exp((7.0 + (V / 5.0))))) + (0.1 / (1.0 + exp(((-0.25) + (V / 200.0))))))
+    taum = ((am * bm) / p.fNa)
+    ds[GM]=(mi-s[GM])/(taum)
+    hji = (1.0 / ((1.0 + (15212.593285654404 * exp((0.13458950201884254 * V)))) * (1.0 + (15212.593285654404 * exp((0.13458950201884254 * V))))))
+    if (V < (-40.0)):
+        ah = (4.4312679295805147e-07 * exp(((-0.14705882352941177) * V)))
+        bh = ((310000.0 * exp((0.3485 * V))) + (2.7 * exp((0.079 * V))))
+        aj = (((37.78 + V) * (((-25428.0) * exp((0.2444 * V))) - (6.948e-06 * exp(((-0.04391) * V))))) / (1.0 + (50262745825.95399 * exp((0.311 * V)))))
+        bj = ((0.02424 * exp(((-0.01052) * V))) / (1.0 + (0.003960868339904256 * exp(((-0.1378) * V)))))
+    else:
+        ah = 0.0
+        bh = (0.77 / (0.13 + (0.049758141083938695 * exp(((-0.0900900900900901) * V)))))
+        aj = 0.0
+        bj = ((0.6 * exp((0.057 * V))) / (1.0 + (0.040762203978366204 * exp(((-0.1) * V)))))
+    ds[GH]=(hji-s[GH])/((1.0 / ((ah + bh) * p.fNa)))
+    ds[GJ]=(hji-s[GJ])/((1.0 / ((aj + bj) * p.fNa)))
+    ds[ML]=((1.0 / (1.0 + exp(((-(V + 42.85)) / 5.264))))-s[ML])/(taum)
+    ds[HL]=((1.0 / (1.0 + exp(((V + 87.61) / 7.488))))-s[HL])/((200.0 / p.fNa))
+    di = (1.0 / (1.0 + (0.34415378686541237 * exp(((-0.13333333333333333) * V)))))
+    ad = (0.25 + (1.4 / (1.0 + exp((((-35.0) / 13.0) - (V / 13.0))))))
+    bd = (1.4 / (1.0 + exp((1.0 + (V / 5.0)))))
+    gd = (1.0 / (1.0 + exp((2.5 - (V / 20.0)))))
+    ds[GD]=(di-s[GD])/((((ad * bd) + gd) / p.fCaL))
+    fi = (1.0 / (1.0 + exp(((20.0 / 7.0) + (V / 7.0)))))
+    tf = (((20.0 + (180.0 / (1.0 + exp((3.0 + (V / 10.0)))))) + (200.0 / (1.0 + exp((1.3 - (V / 10.0)))))) + (1102.5 * exp(((-((27.0 + V) * (27.0 + V))) / 225.0))))
+    ds[GF]=(fi-s[GF])/((tf / p.fCaL))
+    f2i = (0.33 + (0.67 / (1.0 + exp((5.0 + (V / 7.0))))))
+    tf2 = (((31.0 / (1.0 + exp((2.5 - (V / 10.0))))) + (80.0 / (1.0 + exp((3.0 + (V / 10.0)))))) + (562.0 * exp(((-((27.0 + V) * (27.0 + V))) / 240.0))))
+    ds[GF2]=(f2i-s[GF2])/((tf2 / p.fCaL))
+    fcsi = (0.4 + (0.6 / (1.0 + ((400.0 * Cass) * Cass))))
+    tfcs = (2.0 + (80.0 / (1.0 + ((400.0 * Cass) * Cass))))
+    ds[FCS]=(fcsi-s[FCS])/((tfcs / p.fCaL))
+    if p.endo:
+        si = (1.0 / (1.0 + exp(((28.0 / 5.0) + (V / 5.0)))))
+        ts = (8.0 + (1000.0 * exp(((-((67.0 + V) * (67.0 + V))) / 1000.0))))
+    else:
+        si = (1.0 / (1.0 + exp((4.0 + (V / 5.0)))))
+        ts = ((3.0 + (5.0 / (1.0 + exp(((-4.0) + (V / 5.0)))))) + (85.0 * exp(((-((45.0 + V) * (45.0 + V))) / 320.0))))
+    ds[GS]=(si-s[GS])/((ts / p.fto))
+    ri = (1.0 / (1.0 + exp(((10.0 / 3.0) - (V / 6.0)))))
+    tr = (0.8 + (9.5 * exp(((-((40.0 + V) * (40.0 + V))) / 1800.0))))
+    ds[GR]=(ri-s[GR])/((tr / p.fto))
+    ds[CAI] = dCai
+    ds[RPR] = dRp
+    ds[CASR] = dCasr
+    ds[CASS] = dCass
+    ds[NAI] = dNai
+    ds[VM] = dV
+    ds[KI] = dKi
+    return ds

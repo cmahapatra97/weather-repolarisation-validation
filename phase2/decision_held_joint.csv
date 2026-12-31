@@ -1,0 +1,3 @@
+method,ntrain,n_test,events,temperature_cut,pm_cut,AP,AUC
+logistic_lags,768,0,0,38.81161657868909,365.44100440642336,,
+gradient_boost_lags,768,0,0,38.81161657868909,365.44100440642336,,

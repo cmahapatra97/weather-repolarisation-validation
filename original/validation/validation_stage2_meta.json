@@ -1,0 +1,32 @@
+{
+ "picked": {
+  "f3": 0.1,
+  "f3_reached": false,
+  "dKo": -2.0,
+  "dKo_reached": false
+ },
+ "settings": {
+  "nominal": {
+   "st": {
+    "hr": 8.5
+   }
+  },
+  "nominal_noHR": {
+   "st": {
+    "hr": 0.0
+   }
+  },
+  "f3_0.1": {
+   "st": {
+    "hr": 8.5,
+    "f3": 0.1
+   }
+  },
+  "dKo_-2.0": {
+   "st": {
+    "hr": 8.5,
+    "dko": -2.0
+   }
+  }
+ }
+}

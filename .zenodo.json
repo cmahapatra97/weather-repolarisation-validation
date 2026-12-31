@@ -1,0 +1,22 @@
+{
+  "title": "Weather-driven ventricular repolarisation validation framework (0.3.0)",
+  "upload_type": "software",
+  "description": "Research-only model verification, emulator benchmarks, uncertainty propagation and virtual-cohort decision evaluation. Contains simulated results and ERA5 meteorological replay; EAC4 and clinical outcomes not included. See README for attribution and verification limitations.",
+  "creators": [
+    {
+      "name": "Mahapatra, Chitaranjan",
+      "affiliation": "SRM Institute of Science and Technology",
+      "orcid": "0000-0002-1769-5828"
+    }
+  ],
+  "access_right": "open",
+  "license": "GPL-3.0-only",
+  "version": "0.3.0",
+  "keywords": [
+    "cardiac electrophysiology",
+    "model verification",
+    "uncertainty quantification",
+    "ERA5",
+    "CVODE"
+  ]
+}

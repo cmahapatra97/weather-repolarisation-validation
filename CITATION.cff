@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it and the upstream models and data." 
+title: "Weather-driven ventricular repolarisation validation framework"
+authors:
+  - family-names: Mahapatra
+    given-names: Chitaranjan
+    orcid: "https://orcid.org/0000-0002-1769-5828"
+version: 0.3.0
+license: GPL-3.0-only
